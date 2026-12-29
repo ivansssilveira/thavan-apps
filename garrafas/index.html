@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>Garrafa mais barata</title>
+<meta name="claude:search" content="Calculadora de celular para o corredor de refrigerantes. A pessoa digita o preço de cada tamanho de garrafa (3 L, 2,5 L, 2 L, 1,5 L) e a página mostra a combinação mais barata que atinge o mínimo de litros de cada sabor. Faixas vermelha, verde e amarela com etiquetas de preço de prateleira. Calculadora de compras, comparador de preço por litro.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#161616);--ink:light-dark(#181818,#f4f4f4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+header,section,.end{padding:20px max(16px,calc(50vw - 340px))}
+h1,h2,.q,.tot b,label b{font-family:"Barlow Condensed","Arial Narrow",sans-serif;line-height:1.05;margin:0}
+h1{font-size:36px}h2{font-size:30px}p{margin:8px 0 0;max-width:62ch}
+section{color:var(--t);background:var(--f)}
+.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+label.tag{background:#ffe14a;color:#181818;border-radius:4px;padding:8px 6px 6px;display:block;text-align:center}
+label.tag b{display:block;font-size:20px}
+.tag input{width:100%;height:44px;border:0;border-bottom:2px solid #181818;background:#fff;color:#181818;font:600 18px Barlow,sans-serif;text-align:center;padding:0;border-radius:2px}
+.tag small{display:block;font-size:13px;min-height:19px;margin-top:3px}
+.tag small.bad{background:#181818;color:#fff}
+input:focus-visible,button:focus-visible{outline:3px solid #1a73e8;outline-offset:2px}
+.dif{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:8px;cursor:pointer}
+.dif input{width:22px;height:22px;flex:none;accent-color:#181818}
+.sub{margin-top:8px;font-weight:600}
+.out{border-top:1px solid color-mix(in srgb,currentColor 45%,transparent);padding:12px 0 4px;margin-top:12px}
+.out+.out{margin-top:8px}
+.top{display:flex;justify-content:space-between;gap:12px;font-weight:600}
+.q{font-size:32px;font-weight:700;margin-top:2px}
+.out small{font-size:14px}
+.end{padding-bottom:130px}
+.tot{position:sticky;bottom:0;background:#181818;color:#fff;padding:10px max(16px,calc(50vw - 340px)) max(10px,env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:center;gap:12px}
+.tot b{font-size:30px;display:block}.tot span{font-size:14px}
+button{min-height:44px;border:0;border-radius:4px;font:600 16px Barlow,sans-serif;padding:0 16px;cursor:pointer;background:#ffe14a;color:#181818;flex:none}
+#limpar{background:none;color:var(--ink);border:2px solid currentColor;margin-top:16px}
+#txt{width:100%;height:190px;margin-top:12px;font:16px Barlow,sans-serif;padding:10px}
+</style></head><body>
+<header><h1>Qual garrafa sai mais barata?</h1>
+<p>Digitem o preço de <strong>uma</strong> garrafa nas etiquetas. Não tem o tamanho? Deixem vazio.</p></header>
+<main id="m"></main>
+<div class="end"><p>Fardo ou promoção: digitem quanto sai cada garrafa. Fora da conta, levem 1 Pepsi normal de 2 L e 3 H2OH! Limoneto de 1,5 L.</p>
+<button id="limpar">Limpar preços</button>
+<textarea id="txt" hidden readonly aria-label="Resumo da compra"></textarea></div>
+<div class="tot"><div aria-live="polite"><b id="tot"></b><span id="eco"></span></div><button id="copiar">Copiar resumo</button></div>
+<script>
+{
+// Tamanhos em meios litros; volumes mínimos em litros.
+const SZ=[6,5,4,3],NM=['3 L','2,5 L','2 L','1,5 L'];
+const B=[
+ {id:'coca',n:'Coca-Cola',f:'#c20f24',t:'#fff',s:[['Coca normal',18],['Coca Zero',18]]},
+ {id:'guarana',n:'Guaraná Antarctica',f:'#0b6b36',t:'#fff',s:[['Guaraná normal',18],['Guaraná Zero',14]]},
+ {id:'soda',n:'Soda Limonada Zero (ou Sprite Zero)',f:'#dce76a',t:'#181818',s:[['Soda Zero',8]]}];
+const $=i=>document.getElementById(i),K='garrafas-v1';
+const brl=c=>'R$ '+(c/100).toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+,)/g,'.');
+const num=l=>String(l).replace('.',',');
+// "10,49", "10.49" e "1049" viram 1049 centavos; vazio ou inválido vira 0.
+function cents(s){s=String(s||'').replace(/[^\d.,]/g,'').replace(',','.');const v=parseFloat(s);if(!(v>0))return 0;return Math.round(/\./.test(s)||v<100?v*100:v)}
+// Menor custo para atingir pelo menos L litros. Empate: menos garrafas.
+function best(p,L){const V=Math.round(L*2),d=[{c:0,n:0,q:[0,0,0,0]}];
+ for(let v=1;v<=V;v++){let b=null;SZ.forEach((z,i)=>{if(!p[i])return;const a=d[Math.max(0,v-z)];if(!a)return;const c=a.c+p[i],n=a.n+1;if(!b||c<b.c||c===b.c&&n<b.n){b={c,n,q:a.q.slice()};b.q[i]++}});d[v]=b}
+ return d[V]}
+let st={};
+const tags=(k,z)=>`<div class="row">${NM.map((n,i)=>`<label class="tag"><b>${n}</b><input id="${k}-${i}" inputmode="decimal" autocomplete="off" placeholder="R$" aria-label="Preço ${z} ${n}"><small id="${k}-${i}-l"></small></label>`).join('')}</div>`;
+$('m').innerHTML=B.map(b=>`<section style="--f:${b.f};--t:${b.t}"><h2>${b.n}</h2>${tags(b.id,b.n)}${b.s[1]?`<label class="dif"><input type="checkbox" id="${b.id}-dif"> Zero com preço ou tamanho diferente</label><div id="${b.id}-z" hidden><div class="sub">Preços da Zero</div>${tags(b.id+'z',b.n+' Zero')}</div>`:''}${b.s.map((s,j)=>`<div class="out"><div class="top"><span>${s[0]}, mínimo ${s[1]} L</span><span id="${b.id}-r${j}"></span></div><div class="q" id="${b.id}-q${j}"></div><small id="${b.id}-o${j}"></small></div>`).join('')}</section>`).join('');
+const inputs=[...document.querySelectorAll('#m input')];
+const prices=k=>SZ.map((_,i)=>cents($(k+'-'+i).value));
+const qt=q=>q.map((x,i)=>x?`${x} de ${NM[i]}`:'').filter(Boolean).join(' + ');
+let resumo='';
+function draw(){let T=0,T2=0,all2=true,done=0,N=0,out=[];
+ for(const b of B){const dif=b.s[1]&&$(b.id+'-dif').checked;if(b.s[1])$(b.id+'-z').hidden=!dif;
+  for(const k of b.s[1]?[b.id,b.id+'z']:[b.id])prices(k).forEach((c,i)=>{const e=$(k+'-'+i+'-l'),pl=c/100/(SZ[i]/2),bad=c&&(pl<1.5||pl>15);e.textContent=!c?'':bad?'confiram':num(pl.toFixed(2))+'/L';e.className=bad?'bad':''});
+  b.s.forEach((s,j)=>{N++;const p=prices(j&&dif?b.id+'z':b.id),r=best(p,s[1]),id=b.id+'-';
+   if(!r){$(id+'q'+j).textContent=s[1]/2+' de 2 L';$(id+'r'+j).textContent='';$(id+'o'+j).textContent='Sem preço ainda: esta é a lista original.';out.push(`* ${s[0]}: ${s[1]/2} de 2 L (sem preço)`);return}
+   done++;T+=r.c;const lit=r.q.reduce((a,x,i)=>a+x*SZ[i]/2,0),c2=p[2]*s[1]/2;if(p[2])T2+=c2;else all2=false;
+   $(id+'q'+j).textContent=qt(r.q);$(id+'r'+j).textContent=brl(r.c);
+   $(id+'o'+j).textContent=`Dá ${num(lit)} L.`+(p[2]?c2>r.c?` Economiza ${brl(c2-r.c)} em relação a só 2 L.`:' Só 2 L já é o mais barato.':'');
+   out.push(`* ${s[0]}: *${qt(r.q)}* (${brl(r.c)})`)})}
+ $('tot').textContent=done?brl(T):'Sem preços';
+ $('eco').textContent=!done?'Comecem pela Coca':done<N?`${done} de ${N} sabores com preço`:all2?T2>T?`Economia de ${brl(T2-T)}`:'Só 2 L já é o mais barato':'Todos os sabores com preço';
+ resumo=`*Refrigerantes*\n${out.join('\n')}\n* Pepsi normal: 1 de 2 L\n* H2OH! Limoneto: 3 de 1,5 L\n\nTotal sem Pepsi e H2OH!: ${done?brl(T):'sem preços'}${done&&done<N?' (faltam preços)':''}`;
+ $('txt').value=resumo;
+ st=Object.fromEntries(inputs.map(e=>[e.id,e.type==='checkbox'?e.checked:e.value]));try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}}
+function load(o){for(const e of inputs)if(o&&e.id in o)e.type==='checkbox'?e.checked=o[e.id]===true:e.value=String(o[e.id])}
+let undo=null;const lb=()=>$('limpar').textContent=undo?'Desfazer limpeza':'Limpar preços';
+$('m').addEventListener('input',e=>{undo=null;lb();
+ if(e.target.id.endsWith('-dif')&&e.target.checked){const k=e.target.id.slice(0,-4);if(!prices(k+'z').some(Boolean))SZ.forEach((_,i)=>$(k+'z-'+i).value=$(k+'-'+i).value)}draw()});
+$('m').addEventListener('change',e=>{if(e.target.type!=='checkbox'){const c=cents(e.target.value);e.target.value=c?num((c/100).toFixed(2)):'';draw()}});
+$('limpar').addEventListener('click',()=>{if(undo){load(undo);undo=null}else{undo=st;inputs.forEach(e=>e.type==='checkbox'?e.checked=false:e.value='')}lb();draw()});
+$('copiar').addEventListener('click',async()=>{const b=$('copiar');try{await navigator.clipboard.writeText(resumo);b.textContent='Copiado'}catch(e){const t=$('txt');t.hidden=false;t.focus();t.select();b.textContent='Copiem o texto'}setTimeout(()=>b.textContent='Copiar resumo',2500)});
+const start=d=>{let o=d&&d.st;if(!o)try{o=JSON.parse(localStorage.getItem(K))}catch(e){}load(o);draw()};
+const h=window.claude?.hot;h?.snapshot?.(()=>({st}));draw0();
+function draw0(){h?.ready?h.ready(start):start(h?.data)}
+}
+</script></body></html>
