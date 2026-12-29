@@ -93,11 +93,12 @@ const LI=[['Refrigerantes',[
 ['Mercearia',[['Nachos (tortilla chips)','1 kg','Nachos (tortilla chips)'],['Azeite extravirgem (guacamole)','1','Vidro de azeite extravirgem'],['Leite condensado (coquetel)','5','Caixas de leite condensado','Moça, Italac, Piracanjuba, Itambé, Aurora: o que estiver mais em conta']]],
 ['Hortifrúti',[['Abacate (guacamole)','1,5 kg','Abacate','Firme, quase maduro: é para o dia 31'],['Tomate (guacamole)','400 g','Tomate'],['Cebola (guacamole)','200 g','Cebola'],['Limão (guacamole)','400 g','Limão'],['Pimenta dedo-de-moça (guacamole)','2','Pimentas dedo-de-moça','Ou molho de pimenta. Sem coentro, por favor!']]],
 ['Congelados, por último',[['Polpa de frutas vermelhas','2 kg','Polpa de frutas vermelhas','Guardar no freezer. Se não tiver: 2 L de suco concentrado de fruta vermelha (morango). Se também não tiver: 1 garrafa de xarope de groselha (920 ml)']]]];
+const minL=k=>{const[b,j]=k.split('-');return B.find(x=>x.id===b).s[j][1]};
 const IT=LI.flatMap(g=>g[1]);
 // Endereço do Apps Script da planilha. Vazio: as marcas ficam só neste aparelho.
 const API=window.API_TESTE||'';
 const KL='lista-v1';let mk={},fila={},ok=null;
-$('lista').innerHTML=`<div class="cab"><h1>O que já pegamos</h1><p id="sinc" role="status"></p></div>`+LI.map(([g,a])=>`<h2>${g}</h2>`+a.map(x=>{const i=IT.indexOf(x);return `<label class="it"><input type="checkbox" id="it-${i}"><b>${x[1]}</b><span>${x[2]}<small>${x[3]||''}</small>${x[4]?`<small id="rec-${x[4]}"></small>`:''}</span></label>`}).join('')).join('')+'<div class="fim"><p><strong>Na saída:</strong> guardem a nota e mandem a foto, dizendo quem pagou o quê e quanto.</p></div>';
+$('lista').innerHTML=`<div class="cab"><h1>O que já pegamos</h1><p id="sinc" role="status"></p></div>`+LI.map(([g,a])=>`<h2>${g}</h2>`+a.map(x=>{const i=IT.indexOf(x);return `<label class="it"><input type="checkbox" id="it-${i}"><b>${x[1]}</b><span>${x[2]}${x[4]?`<small><strong>Mínimo ${minL(x[4])} L</strong></small>`:''}<small>${x[3]||''}</small>${x[4]?`<small id="rec-${x[4]}"></small>`:''}</span></label>`}).join('')).join('')+'<div class="fim"><p><strong>Na saída:</strong> guardem a nota e mandem a foto, dizendo quem pagou o quê e quanto.</p></div>';
 const falta=()=>IT.filter(x=>!mk[x[0]]);
 function drawL(){IT.forEach((x,i)=>$('it-'+i).checked=!!mk[x[0]]);
  const p=Object.keys(fila).length;
