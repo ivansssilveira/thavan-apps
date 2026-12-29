@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
-<title>Garrafa mais barata</title>
-<meta name="claude:search" content="Calculadora de celular para o corredor de refrigerantes. A pessoa digita o preço de cada tamanho de garrafa (3 L, 2,5 L, 2 L, 1,5 L) e a página mostra a combinação mais barata que atinge o mínimo de litros de cada sabor. Faixas vermelha, verde e amarela com etiquetas de preço de prateleira. Calculadora de compras, comparador de preço por litro.">
+<title>Compras de hoje</title>
+<meta name="claude:search" content="Lista de compras com caixas de marcar e calculadora de celular para o corredor de refrigerantes. A pessoa digita o preço de cada tamanho de garrafa (3 L, 2,5 L, 2 L, 1,5 L) e a página mostra a combinação mais barata que atinge o mínimo de litros de cada sabor. Faixas vermelha, verde e amarela com etiquetas de preço de prateleira. Calculadora de compras, comparador de preço por litro.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap">
 <style>
@@ -9,7 +9,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
-header,section,.end{padding:20px max(16px,calc(50vw - 340px))}
+header,section,.end,nav,#lista>*{padding:20px max(16px,calc(50vw - 340px))}
 h1,h2,.q,.tot b,label b{font-family:"Barlow Condensed","Arial Narrow",sans-serif;line-height:1.05;margin:0}
 h1{font-size:36px}h2{font-size:30px}p{margin:8px 0 0;max-width:62ch}
 section{color:var(--t);background:var(--f)}
@@ -34,13 +34,29 @@ input:focus-visible,button:focus-visible{outline:3px solid #1a73e8;outline-offse
 button{min-height:44px;border:0;border-radius:4px;font:600 16px Barlow,sans-serif;padding:0 16px;cursor:pointer;background:#ffe14a;color:#181818;flex:none}
 #limpar{background:none;color:var(--ink);border:2px solid currentColor;margin-top:16px}
 #txt{width:100%;height:190px;margin-top:12px;font:16px Barlow,sans-serif;padding:10px}
+nav{position:sticky;top:0;z-index:2;background:#181818;display:flex;gap:8px;padding-block:8px}
+nav a{flex:1;min-height:44px;display:grid;place-items:center;border-radius:4px;color:#fff;font-weight:600;text-decoration:none}
+nav a[aria-current]{background:#ffe14a;color:#181818}
+[hidden]{display:none!important}
+#lista h2{background:#ffe14a;color:#181818;padding-block:10px;margin-top:14px;font-size:24px}
+#lista>.cab{padding-block:20px 0}
+.it{display:grid;grid-template-columns:28px 76px minmax(0,1fr);gap:12px;align-items:center;min-height:56px;padding-block:8px;border-bottom:1px solid color-mix(in srgb,currentColor 18%,transparent);cursor:pointer}
+.it input{width:26px;height:26px;margin:0;accent-color:#0b6b36}
+.it b{font:700 22px/1.05 "Barlow Condensed","Arial Narrow",sans-serif}
+.it small{display:block;font-size:14px}
+.it:has(:checked) span,.it:has(:checked) b{opacity:.5;text-decoration:line-through}
+#lista .fim{padding-block:18px 130px}
 </style></head><body>
+<nav aria-label="Abas"><a href="#calculadora">Calculadora</a><a href="#lista-de-compras">Lista de compras</a></nav>
+<div id="calc">
 <header><h1>Qual garrafa sai mais barata?</h1>
 <p>Digitem o preço de <strong>uma</strong> garrafa nas etiquetas. Não tem o tamanho? Deixem vazio.</p></header>
 <main id="m"></main>
 <div class="end"><p>Fardo ou promoção: digitem quanto sai cada garrafa. Fora da conta, levem 1 Pepsi normal de 2 L e 3 H2OH! Limoneto de 1,5 L.</p>
 <button id="limpar">Limpar preços</button>
 <textarea id="txt" hidden readonly aria-label="Resumo da compra"></textarea></div>
+</div>
+<div id="lista" hidden></div>
 <div class="tot"><div aria-live="polite"><b id="tot"></b><span id="eco"></span></div><button id="copiar">Copiar resumo</button></div>
 <script>
 {
@@ -65,20 +81,56 @@ $('m').innerHTML=B.map(b=>`<section style="--f:${b.f};--t:${b.t}"><h2>${b.n}</h2
 const inputs=[...document.querySelectorAll('#m input')];
 const prices=k=>SZ.map((_,i)=>cents($(k+'-'+i).value));
 const qt=q=>q.map((x,i)=>x?`${x} de ${NM[i]}`:'').filter(Boolean).join(' + ');
+// Lista: [nome na planilha, quantidade, texto, observação, id na calculadora]
+const LI=[['Refrigerantes',[
+ ['Coca-Cola Zero','9','Coca Zero, 2 L','','coca-1'],['Coca-Cola','9','Coca normal, 2 L','','coca-0'],
+ ['Guaraná Antarctica Zero','7','Guaraná Antarctica Zero, 2 L','','guarana-1'],['Guaraná Antarctica (com o do coquetel)','9','Guaraná Antarctica normal, 2 L','','guarana-0'],
+ ['Soda Limonada Zero (ou Sprite Zero)','4','Soda Limonada Zero, 2 L','Se não tiver, Sprite Zero','soda-0'],['Pepsi (normal)','1','Pepsi normal, 2 L'],['H2OH! Limoneto (só 1,5 L)','3','H2OH! Limoneto, 1,5 L']]],
+['Águas, chás e sucos',[
+ ['Água sem gás 1,5 L','6','Água sem gás, 1,5 L'],['Água com gás 1,5 L','9','Água com gás, 1,5 L'],['Água, galão de 10 L ou 2 de 5 L','1','Galão de água de 10 L','Ou 2 de 5 L'],
+ ['Iced Tea pêssego zero 1,5 L','6','Iced Tea pêssego zero, 1,5 L'],['Matte limão zero 1,5 L','3','Matte limão zero, 1,5 L'],['Matte zero 1,5 L','4','Matte zero, 1,5 L'],['Matte limão 1,5 L','3','Matte limão, 1,5 L'],
+ ['Suco de uva 1 L (Maguary, DaFruta ou Del Valle)','2','Suco de uva, 1 L','Maguary, DaFruta ou Del Valle'],['Suco concentrado de maracujá 1 L','1','Suco concentrado de maracujá, 1 L']]],
+['Mercearia',[['Nachos (tortilla chips)','1 kg','Nachos (tortilla chips)'],['Azeite extravirgem (guacamole)','1','Vidro de azeite extravirgem'],['Leite condensado (coquetel)','5','Caixas de leite condensado','Moça, Italac, Piracanjuba, Itambé, Aurora: o que estiver mais em conta']]],
+['Hortifrúti',[['Abacate (guacamole)','1,5 kg','Abacate','Firme, quase maduro: é para o dia 31'],['Tomate (guacamole)','400 g','Tomate'],['Cebola (guacamole)','200 g','Cebola'],['Limão (guacamole)','400 g','Limão'],['Pimenta dedo-de-moça (guacamole)','2','Pimentas dedo-de-moça','Ou molho de pimenta. Sem coentro, por favor!']]],
+['Congelados, por último',[['Polpa de frutas vermelhas','2 kg','Polpa de frutas vermelhas','Guardar no freezer. Se não tiver: 2 L de suco concentrado de fruta vermelha (morango). Se também não tiver: 1 garrafa de xarope de groselha (920 ml)']]]];
+const IT=LI.flatMap(g=>g[1]);
+// Endereço do Apps Script da planilha. Vazio: as marcas ficam só neste aparelho.
+const API=window.API_TESTE||'';
+const KL='lista-v1';let mk={},fila={},ok=null;
+$('lista').innerHTML=`<div class="cab"><h1>O que já pegamos</h1><p id="sinc" role="status"></p></div>`+LI.map(([g,a])=>`<h2>${g}</h2>`+a.map(x=>{const i=IT.indexOf(x);return `<label class="it"><input type="checkbox" id="it-${i}"><b>${x[1]}</b><span>${x[2]}<small>${x[3]||''}</small>${x[4]?`<small id="rec-${x[4]}"></small>`:''}</span></label>`}).join('')).join('')+'<div class="fim"><p><strong>Na saída:</strong> guardem a nota e mandem a foto, dizendo quem pagou o quê e quanto.</p></div>';
+const falta=()=>IT.filter(x=>!mk[x[0]]);
+function drawL(){IT.forEach((x,i)=>$('it-'+i).checked=!!mk[x[0]]);
+ const p=Object.keys(fila).length;
+ $('sinc').textContent=!API?'As marcas ficam salvas neste aparelho. Para avisar os outros, toquem em Copiar o que falta.':ok===null?'Buscando as marcas dos outros...':!ok?`Sem conexão. ${p?p+' marca(s) esperando para enviar.':'Tentando de novo.'}`:p?'Enviando...':'Atualizado para todos que estão com a página aberta.';
+ try{localStorage.setItem(KL,JSON.stringify({mk,fila,on:!!API}))}catch(e){}bar()}
+let busy=false;
+async function sync(){if(!API||busy)return;busy=true;
+ try{let r;const get=async q=>{const c=new AbortController,t=setTimeout(()=>c.abort(),15000);try{const a=await fetch(API+'?'+new URLSearchParams({...q,t:Date.now()}),{signal:c.signal});if(!a.ok)throw 0;return await a.json()}finally{clearTimeout(t)}};
+  for(const k of Object.keys(fila)){const v=fila[k];r=await get({item:k,v:v?1:0});if(!(k in r))throw 0;if(fila[k]===v)delete fila[k]}
+  if(!r)r=await get({});IT.forEach(x=>{if(!(x[0] in fila)&&x[0] in r)mk[x[0]]=r[x[0]]===true});ok=true}catch(e){ok=false}
+ busy=false;drawL();if(ok&&Object.keys(fila).length)sync()}
+$('lista').addEventListener('change',e=>{const x=IT[+e.target.id.slice(3)];mk[x[0]]=e.target.checked;if(API)fila[x[0]]=e.target.checked;drawL();sync()});
+const naLista=()=>location.hash==='#lista-de-compras';
+let totC='',ecoC='';
+function bar(){const l=naLista(),n=IT.length-falta().length;$('tot').textContent=l?`${n} de ${IT.length}`:totC;$('eco').textContent=l?n===IT.length?'Tudo pego':'itens no carrinho':ecoC;if(!$('copiar').dataset.b)$('copiar').textContent=l?'Copiar o que falta':'Copiar resumo'}
+function aba(ev){const l=naLista();$('lista').hidden=!l;$('calc').hidden=l;document.querySelectorAll('nav a').forEach((a,i)=>i===+l?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));if(ev)scrollTo(0,0);bar();if(l)sync()}
+addEventListener('hashchange',aba);
+setInterval(()=>{if(!document.hidden&&(naLista()||Object.keys(fila).length))sync()},10000);
+addEventListener('online',sync);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 let resumo='';
 function draw(){let T=0,T2=0,all2=true,done=0,N=0,out=[];
  for(const b of B){const dif=b.s[1]&&$(b.id+'-dif').checked;if(b.s[1])$(b.id+'-z').hidden=!dif;
   for(const k of b.s[1]?[b.id,b.id+'z']:[b.id])prices(k).forEach((c,i)=>{const e=$(k+'-'+i+'-l'),pl=c/100/(SZ[i]/2),bad=c&&(pl<1.5||pl>15);e.textContent=!c?'':bad?'confiram':num(pl.toFixed(2))+'/L';e.className=bad?'bad':''});
   b.s.forEach((s,j)=>{N++;const p=prices(j&&dif?b.id+'z':b.id),r=best(p,s[1]),id=b.id+'-';
-   if(!r){$(id+'q'+j).textContent=s[1]/2+' de 2 L';$(id+'r'+j).textContent='';$(id+'o'+j).textContent='Sem preço ainda: esta é a lista original.';out.push(`* ${s[0]}: ${s[1]/2} de 2 L (sem preço)`);return}
+   if(!r){$('rec-'+b.id+'-'+j).textContent='';$(id+'q'+j).textContent=s[1]/2+' de 2 L';$(id+'r'+j).textContent='';$(id+'o'+j).textContent='Sem preço ainda: esta é a lista original.';out.push(`* ${s[0]}: ${s[1]/2} de 2 L (sem preço)`);return}
    done++;T+=r.c;const lit=r.q.reduce((a,x,i)=>a+x*SZ[i]/2,0),c2=p[2]*s[1]/2;if(p[2])T2+=c2;else all2=false;
-   $(id+'q'+j).textContent=qt(r.q);$(id+'r'+j).textContent=brl(r.c);
+   $('rec-'+id.slice(0,-1)+'-'+j).textContent='Pela calculadora: '+qt(r.q);$(id+'q'+j).textContent=qt(r.q);$(id+'r'+j).textContent=brl(r.c);
    $(id+'o'+j).textContent=`Dá ${num(lit)} L.`+(p[2]?c2>r.c?` Economiza ${brl(c2-r.c)} em relação a só 2 L.`:' Só 2 L já é o mais barato.':'');
    out.push(`* ${s[0]}: *${qt(r.q)}* (${brl(r.c)})`)})}
- $('tot').textContent=done?brl(T):'Sem preços';
- $('eco').textContent=!done?'Comecem pela Coca':done<N?`${done} de ${N} sabores com preço`:all2?T2>T?`Economia de ${brl(T2-T)}`:'Só 2 L já é o mais barato':'Todos os sabores com preço';
+ totC=done?brl(T):'Sem preços';
+ ecoC=!done?'Comecem pela Coca':done<N?`${done} de ${N} sabores com preço`:all2?T2>T?`Economia de ${brl(T2-T)}`:'Só 2 L já é o mais barato':'Todos os sabores com preço';
  resumo=`*Refrigerantes*\n${out.join('\n')}\n* Pepsi normal: 1 de 2 L\n* H2OH! Limoneto: 3 de 1,5 L\n\nTotal sem Pepsi e H2OH!: ${done?brl(T):'sem preços'}${done&&done<N?' (faltam preços)':''}`;
- $('txt').value=resumo;
+ bar();
  st=Object.fromEntries(inputs.map(e=>[e.id,e.type==='checkbox'?e.checked:e.value]));try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}}
 function load(o){for(const e of inputs)if(o&&e.id in o)e.type==='checkbox'?e.checked=o[e.id]===true:e.value=String(o[e.id])}
 let undo=null;const lb=()=>$('limpar').textContent=undo?'Desfazer limpeza':'Limpar preços';
@@ -86,8 +138,8 @@ $('m').addEventListener('input',e=>{undo=null;lb();
  if(e.target.id.endsWith('-dif')&&e.target.checked){const k=e.target.id.slice(0,-4);if(!prices(k+'z').some(Boolean))SZ.forEach((_,i)=>$(k+'z-'+i).value=$(k+'-'+i).value)}draw()});
 $('m').addEventListener('change',e=>{if(e.target.type!=='checkbox'){const c=cents(e.target.value);e.target.value=c?num((c/100).toFixed(2)):'';draw()}});
 $('limpar').addEventListener('click',()=>{if(undo){load(undo);undo=null}else{undo=st;inputs.forEach(e=>e.type==='checkbox'?e.checked=false:e.value='')}lb();draw()});
-$('copiar').addEventListener('click',async()=>{const b=$('copiar');try{await navigator.clipboard.writeText(resumo);b.textContent='Copiado'}catch(e){const t=$('txt');t.hidden=false;t.focus();t.select();b.textContent='Copiem o texto'}setTimeout(()=>b.textContent='Copiar resumo',2500)});
-const start=d=>{let o=d&&d.st;if(!o)try{o=JSON.parse(localStorage.getItem(K))}catch(e){}load(o);draw()};
+$('copiar').addEventListener('click',async()=>{const b=$('copiar'),f=falta(),T=naLista()?f.length?`*Falta pegar (${f.length} de ${IT.length})*\n`+f.map(x=>`* *${x[1]}* ${x[2]}`).join('\n'):'Pegamos tudo da lista!':resumo;b.dataset.b=1;try{await navigator.clipboard.writeText(T);b.textContent='Copiado'}catch(e){const t=$('txt');(naLista()?$('lista'):document.querySelector('.end')).append(t);t.value=T;t.hidden=false;t.focus();t.select();b.textContent='Copiem o texto'}setTimeout(()=>{delete b.dataset.b;bar()},2500)});
+const start=d=>{let o=d&&d.st;if(!o)try{o=JSON.parse(localStorage.getItem(K))}catch(e){}load(o);draw();try{const l=JSON.parse(localStorage.getItem(KL));if(l){mk=l.mk||{};fila=!API?{}:l.on?l.fila||{}:Object.fromEntries(Object.entries(mk).filter(e=>e[1]))}}catch(e){}drawL();aba()};
 const h=window.claude?.hot;h?.snapshot?.(()=>({st}));draw0();
 function draw0(){h?.ready?h.ready(start):start(h?.data)}
 }
